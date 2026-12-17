@@ -1,5 +1,6 @@
 import {
   DEFAULT_ORG_CONFIG,
+  courseSummarySchema,
   readCourse,
   courseStatsSchema,
   orgConfigSchema,
@@ -25,6 +26,7 @@ import {
 } from 'firebase/firestore';
 import type { Firestore } from 'firebase/firestore';
 import { toCertificate, toProgress } from '../data/firebase';
+import { SUMMARY_LIMIT } from '../data/limits';
 import { log } from '../log';
 import { matchesPerson } from './model';
 import type { AssignmentFull, AttemptSummary, AuditRow, ConsoleData, UserRow } from './types';
@@ -400,6 +402,21 @@ export function firebaseConsoleData(db: Firestore): ConsoleData {
       return snap.docs
         .map((d) => ({ id: d.id, ...teamSchema.parse(d.data()) }))
         .sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async teamLimitedCourses() {
+      const snap = await getDocs(
+        query(
+          collection(db, 'courseSummaries'),
+          where('status', '==', 'published'),
+          where('visibility', '==', 'teams'),
+          limit(SUMMARY_LIMIT),
+        ),
+      );
+      return snap.docs.flatMap((d) => {
+        const parsed = courseSummarySchema.safeParse(d.data());
+        if (!parsed.success) log.warn('Unreadable course summary skipped', { courseId: d.id });
+        return parsed.success ? [parsed.data] : [];
+      });
     },
     async deleteTeam(team) {
       const orgRef = doc(db, 'config', 'org');

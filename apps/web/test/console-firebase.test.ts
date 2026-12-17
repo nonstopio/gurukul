@@ -62,7 +62,7 @@ vi.mock('firebase/firestore', () => ({
   where: (f: string, op: string, v: unknown) => ({ where: [f, op, v] }),
 }));
 
-import { makeCourse } from './fake-data';
+import { listing, makeCourse } from './fake-data';
 import { firebaseConsoleData } from '../src/console/firebase';
 
 const data = firebaseConsoleData({} as never);
@@ -218,6 +218,23 @@ describe('teams', () => {
       { collection: 'teams' },
       { where: ['managerEmails', 'array-contains', 'neha@nonstopio.com'] },
       { limit: 100 },
+    ]);
+  });
+
+  it('lists published team-limited course summaries, skipping one it cannot read', async () => {
+    const summary = {
+      ...listing(makeCourse({ id: 'sales' })),
+      visibility: 'teams',
+      visibleTeamIds: ['sales'],
+    };
+    store.queue = [[d('sales', summary), d('broken', { title: 1 })]];
+    const found = await data.teamLimitedCourses();
+    expect(found.map((c) => c.id)).toEqual(['sales']);
+    expect(store.queries[0]).toEqual([
+      { collection: 'courseSummaries' },
+      { where: ['status', '==', 'published'] },
+      { where: ['visibility', '==', 'teams'] },
+      { limit: 1000 },
     ]);
   });
 

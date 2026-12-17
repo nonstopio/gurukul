@@ -55,9 +55,32 @@ manager can be named before their first sign-in.
 - Admin: either, as today. With `teamIds` the function reads the teams and assigns their
   `memberEmails`.
 - Manager: `teamIds` only, every one a team they manage; anything else is `AUTH_2001`. Courses must
-  be published, not `staff`-only and not the Educator course.
+  be published, not `staff`-only and not the Educator course. A course limited to other teams is opened
+  to the requested teams (below).
 - An assignment made through a team records `teamId` (the first requested team listing that
   email). Assigning the same course to the same email again stays "already assigned".
+
+### Assigning opens the course
+
+Decided with the maintainer on 2026-12-17 (nonstopio/gurukul#202). A Manager hands out courses
+other people made, including ones limited to other teams: assigning is the decision that a team's
+people should take the course.
+
+- Assign for a Manager lists the courses they can open **and** every published course limited to
+  teams (`visibility: 'teams'`), whichever teams it names. The rules let a Manager list those
+  summaries (`status == 'published'`, `visibility == 'teams'`) and nothing more: not the course
+  itself, not staff-only courses.
+- `assignCourses` with `teamIds`, on a `teams` course that does not list a requested team, adds the
+  team to `visibleTeamIds` (an `arrayUnion`, so a Studio change made meanwhile stands) before it
+  assigns, and writes a `course.access` audit entry (`detail.added`, `source: 'assign'`). Admins
+  assigning through teams get the same. It is checked for every course first; a course that would
+  pass 30 teams is `VAL_1004` and nothing is written.
+- Public courses need nothing. Staff-only courses and the Educator course are still refused to a
+  Manager; the Educator course is never widened (it opens only through its own team).
+- Cost: one course write and one audit write per widened course, only when a team is new to it.
+- Trade-off, accepted: a Manager can widen who opens another author's course. The author sees the
+  added teams on the course's access card and can take them off; taking a team off leaves its
+  assignments in place, and the course stops opening for those people.
 
 `updateAssignment({ assignmentId, dueAt })` and `removeAssignment({ assignmentId })`: an Admin
 any assignment, a Manager only one whose `teamId` they manage. A new due date clears

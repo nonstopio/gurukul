@@ -122,14 +122,23 @@ export function AssignPage({ scope = 'admin' }: { scope?: AssignScope }) {
 
   const courseList = useAsync(
     useCallback(async () => {
-      const courses = await learner.listCourses(audience);
+      // A Manager also sees courses limited to teams they are not on: assigning one to a team
+      // opens it to that team. Educators and Admins list every course already.
+      const [mine, teamLimited] = await Promise.all([
+        learner.listCourses(audience),
+        forTeams && !audience.staff ? data.teamLimitedCourses() : [],
+      ]);
+      const seen = new Set(mine.map((c) => c.id));
+      const courses = [...mine, ...teamLimited.filter((c) => !seen.has(c.id))].sort(
+        (a, b) => (b.publishedAt?.toMillis() ?? 0) - (a.publishedAt?.toMillis() ?? 0),
+      );
       return courses.filter(
         (c) =>
           c.status === 'published' &&
           // A Manager may not assign a staff-only course or the one that makes Educators.
           (!forTeams || (c.visibility !== 'staff' && c.id !== EDUCATOR_COURSE_ID)),
       );
-    }, [learner, audience, forTeams]),
+    }, [learner, data, audience, forTeams]),
   );
   const teamList = useAsync(
     useCallback(

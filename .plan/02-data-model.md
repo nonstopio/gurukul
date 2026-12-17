@@ -45,7 +45,9 @@ visibleTeamIds: string[];                    // `teamId(name)` of each team, at 
   lookup in the rules for no known need. Revisit if a team wants its own Educator-only courses.
 - An Educator of the course or an Admin sets it on the course editor's "Who can open this course"
   card; `setCourseAccess({ courseId, visibility, visibleTeamIds })` writes both fields onto
-  `courses/{id}` at once, with no new version (an `audit` entry `course.access`). On a course never
+  `courses/{id}` at once, with no new version (an `audit` entry `course.access`). Assigning a `teams`
+  course through teams also adds those teams to `visibleTeamIds` (`assignCourses`, by a Manager or
+  an Admin; its own `course.access` entry): see `21-managers.md`, "Assigning opens the course". On a course never
   published it waits there: the rules show such a course to staff only, whatever it says, and the
   first publish keeps it. `publishCourse` and rollback keep what the live course has (a missing one
   counts as `public`) and write it with every release, so a version snapshot holds the setting of
@@ -128,6 +130,9 @@ place that derives it; a document `readCourse` cannot read has no summary, as it
   exactly as a course listing does. The rules tests ask every case of both collections. One
   difference, in the safe direction of nothing: a course written before visibility existed opens by
   id with no `visibility`; its summary always carries one (`public`), so it can also be listed.
+  A second difference: a Manager lists the summaries of every published `teams` course (the
+  listing `status == 'published'` and `visibility == 'teams'`), whichever teams it names, so Assign
+  can offer it. The course itself stays closed to them; staff-only courses stay out.
 - **How long a summary can be wrong.** Normally a second or two after the course write (the
   function's start). If the function fails, until 03:00 UTC. Until then a list may show an old
   title, and a course just limited to a team may still show its tile (title, one-line summary,

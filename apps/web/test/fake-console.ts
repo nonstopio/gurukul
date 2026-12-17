@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { courseStatsSchema, orgStatsSchema } from '@gurukul/schema';
 import { DEFAULT_ORG_CONFIG } from '@gurukul/schema';
 import { teamId } from '@gurukul/schema';
-import type { CourseStats, OrgConfig, OrgStats, Team } from '@gurukul/schema';
+import type { CourseListing, CourseStats, OrgConfig, OrgStats, Team } from '@gurukul/schema';
 import type { Course } from '@gurukul/schema';
 import type { ProgressRow } from '../src/data/types';
 import { makeCourse } from './fake-data';
@@ -50,6 +50,8 @@ export function fakeConsole(
     courses?: Course[];
     /** Who started the course, for an Educator's analytics. */
     learners?: CourseLearner[];
+    /** Published team-limited course summaries a Manager may assign; none by default. */
+    teamLimited?: CourseListing[];
     /** The teams a Manager manages; defaults to those in `teamList` that list priya@nonstopio.com. */
     managed?: Team[];
     /** What `teamReport` answers; defaults to an empty report on the asked team. */
@@ -111,6 +113,7 @@ export function fakeConsole(
     ),
     saveTeam: vi.fn().mockResolvedValue(undefined),
     deleteTeam: vi.fn().mockResolvedValue(undefined),
+    teamLimitedCourses: vi.fn(async () => init.teamLimited ?? []),
     managedTeams: vi.fn(
       async (email: string) =>
         init.managed ??

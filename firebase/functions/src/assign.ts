@@ -3,6 +3,7 @@ import {
   ApiException,
   EDUCATOR_COURSE_ID,
   EDUCATOR_TEAM_NAME,
+  MAX_VISIBLE_TEAMS,
   assignmentId,
   canOpen,
   classifyEmails,
@@ -41,6 +42,11 @@ export interface AssignStore {
   courses(
     ids: string[],
   ): Promise<Record<string, { status: unknown; title: string; access?: CourseAccess } | undefined>>;
+  /**
+   * Adds these teams to a `teams` course's `visibleTeamIds` and keeps the ones it has: an add, not a
+   * replace, so a Studio change made meanwhile is not undone.
+   */
+  openToTeams(courseId: string, teamIds: string[]): Promise<void>;
   /** The teams that exist among these ids, by id. */
   teams(ids: string[]): Promise<Map<string, TeamRecord>>;
   /** Who may open which courses: teams and role of each signed-in person, by uid. */
@@ -182,6 +188,36 @@ async function teamAudience(
 }
 
 /**
+ * The team-limited courses that assigning through teams opens to those teams: assigning is the
+ * decision that a team's people should take the course, so a Manager can hand out a course another
+ * team's author limited to their own team (`.plan/21-managers.md`, "Assigning opens the course").
+ * Public courses need nothing; staff-only ones are not widened (a Manager is refused them before
+ * this); the Educator course opens only through its own team, which `addTeamMembers` keeps.
+ * Checked in full before anything is written: a course over `MAX_VISIBLE_TEAMS` is `VAL_1004`.
+ */
+export function openings(
+  req: Pick<AssignRequest, 'courseIds' | 'teamIds'>,
+  access: ReadonlyMap<string, CourseAccess | undefined>,
+): { courseId: string; added: string[]; visibleTeamIds: string[] }[] {
+  if (req.teamIds === null) return [];
+  const teamIds = req.teamIds;
+  return req.courseIds.flatMap((courseId) => {
+    const rule = access.get(courseId);
+    if (courseId === EDUCATOR_COURSE_ID || rule?.visibility !== 'teams') return [];
+    const added = teamIds.filter((id) => !rule.visibleTeamIds.includes(id));
+    if (added.length === 0) return [];
+    const visibleTeamIds = [...rule.visibleTeamIds, ...added];
+    if (visibleTeamIds.length > MAX_VISIBLE_TEAMS) {
+      throw badCount(
+        'teamIds',
+        `teams that leave each course open to at most ${MAX_VISIBLE_TEAMS}`,
+      );
+    }
+    return [{ courseId, added, visibleTeamIds }];
+  });
+}
+
+/**
  * `assignCourses`: assigns every course to every valid email. Rejected addresses are reported and
  * skipped; an assignment that already exists is never overwritten. The summary counts (course,
  * email) pairs, so assigning 2 courses to 3 new people reports 6, and lists rejections once.
@@ -224,6 +260,18 @@ export async function assignCourses(
     titles.set(id, course.title);
     access.set(id, course.access);
   }
+  const opened = openings(req, access);
+  for (const { courseId, added, visibleTeamIds } of opened) {
+    await store.openToTeams(courseId, added);
+    access.set(courseId, { visibility: 'teams', visibleTeamIds });
+    await store.audit({
+      action: 'course.access',
+      by: caller.uid,
+      target: courseId,
+      detail: { visibility: 'teams', teams: visibleTeamIds.length, added, source: 'assign' },
+    });
+  }
+  if (opened.length > 0) log.info('Courses opened to teams', { count: opened.length });
 
   const first = classifyEmails(emails, { signedIn: new Set(), assigned: new Set() });
   const valid = first.filter((c) => c.status !== 'rejected').map((c) => c.email);

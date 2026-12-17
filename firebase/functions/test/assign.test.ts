@@ -1,6 +1,6 @@
 import { EDUCATOR_COURSE_ID, assignmentId } from '@gurukul/schema';
 import { describe, expect, it, vi } from 'vitest';
-import { assignCourses, parseAssignRequest, emailKey } from '../src/assign.js';
+import { assignCourses, emailKey, openings, parseAssignRequest } from '../src/assign.js';
 import type { AssignStore } from '../src/assign.js';
 
 const admin = {
@@ -25,6 +25,7 @@ function setup(over: Partial<AssignStore> = {}) {
     audit: vi.fn().mockResolvedValue(undefined),
     addTeamMembers: vi.fn().mockResolvedValue(undefined),
     teams: vi.fn().mockResolvedValue(new Map()),
+    openToTeams: vi.fn().mockResolvedValue(undefined),
     ...over,
   };
   const mailer = { send: vi.fn().mockResolvedValue(undefined) };
@@ -440,6 +441,61 @@ describe('assigning to teams', () => {
     expect((await assignCourses(deps, manager, byTeams(['sales']))).assigned).toBe(2);
   });
 
+  it('opens a course limited to other teams to the teams it is assigned to, and says so', async () => {
+    const forOthers = { visibility: 'teams', visibleTeamIds: ['other'] } as const;
+    // Priya signed in and is on sales only: before, the course would not open for her.
+    const { store, deps } = setup({
+      teams: vi.fn().mockResolvedValue(teams),
+      courses: vi.fn().mockResolvedValue({ git: { ...published('Git'), access: forOthers } }),
+      audiences: vi
+        .fn()
+        .mockResolvedValue(new Map([['priya', { teamIds: ['sales'], staff: false }]])),
+    });
+    const out = await assignCourses(deps, manager, byTeams(['sales', 'ops']));
+    expect(out).toMatchObject({ assigned: 3, failed: [] });
+    expect(store.openToTeams).toHaveBeenCalledWith('git', ['sales', 'ops']);
+    expect(store.audit).toHaveBeenCalledWith({
+      action: 'course.access',
+      by: 'm',
+      target: 'git',
+      detail: { visibility: 'teams', teams: 3, added: ['sales', 'ops'], source: 'assign' },
+    });
+  });
+
+  it('opens nothing when the course already lists the teams, or is not limited to teams', async () => {
+    for (const access of [
+      { visibility: 'teams', visibleTeamIds: ['sales'] },
+      { visibility: 'public', visibleTeamIds: [] },
+      undefined,
+    ] as const) {
+      const { store, deps } = setup({
+        teams: vi.fn().mockResolvedValue(teams),
+        courses: vi.fn().mockResolvedValue({ git: { ...published('Git'), access } }),
+      });
+      await assignCourses(deps, manager, byTeams(['sales']));
+      expect(store.openToTeams).not.toHaveBeenCalled();
+      expect(store.audit).not.toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'course.access' }),
+      );
+    }
+  });
+
+  it('refuses, before writing anything, a course that would be open to more than 30 teams', async () => {
+    const full = Array.from({ length: 30 }, (_, i) => `t${i}`);
+    const { store, deps } = setup({
+      teams: vi.fn().mockResolvedValue(teams),
+      courses: vi.fn().mockResolvedValue({
+        git: { ...published('Git'), access: { visibility: 'teams', visibleTeamIds: full } },
+      }),
+    });
+    await expect(assignCourses(deps, manager, byTeams(['sales']))).rejects.toMatchObject({
+      code: 'VAL_1004',
+      details: { field: 'teamIds' },
+    });
+    expect(store.openToTeams).not.toHaveBeenCalled();
+    expect(store.createAssignments).not.toHaveBeenCalled();
+  });
+
   it('refuses teams with more than 1000 people in all', async () => {
     const big = (id: string, from: number) =>
       team(
@@ -459,6 +515,45 @@ describe('assigning to teams', () => {
       code: 'VAL_1004',
       details: { field: 'teamIds' },
     });
+  });
+});
+
+describe('openings', () => {
+  const teamsOnly = (ids: string[]) => ({ visibility: 'teams' as const, visibleTeamIds: ids });
+
+  it('opens nothing for an assignment to people rather than teams', () => {
+    expect(
+      openings({ courseIds: ['git'], teamIds: null }, new Map([['git', teamsOnly(['a'])]])),
+    ).toEqual([]);
+  });
+
+  it('never widens the Educator course, which opens only through its own team', () => {
+    expect(
+      openings(
+        { courseIds: [EDUCATOR_COURSE_ID], teamIds: ['sales'] },
+        new Map([[EDUCATOR_COURSE_ID, teamsOnly(['educator-candidates'])]]),
+      ),
+    ).toEqual([]);
+  });
+
+  it('adds only the teams a course does not list yet, keeping the rest in order', () => {
+    expect(
+      openings(
+        { courseIds: ['git', 'sql'], teamIds: ['a', 'b'] },
+        new Map([
+          ['git', teamsOnly(['b', 'x'])],
+          ['sql', teamsOnly(['a', 'b'])],
+        ]),
+      ),
+    ).toEqual([{ courseId: 'git', added: ['a'], visibleTeamIds: ['b', 'x', 'a'] }]);
+  });
+
+  it('allows exactly 30 teams', () => {
+    const full = Array.from({ length: 29 }, (_, i) => `t${i}`);
+    expect(
+      openings({ courseIds: ['git'], teamIds: ['a'] }, new Map([['git', teamsOnly(full)]]))[0]
+        ?.visibleTeamIds,
+    ).toHaveLength(30);
   });
 });
 

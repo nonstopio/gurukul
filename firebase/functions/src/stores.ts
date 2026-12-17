@@ -398,6 +398,11 @@ export function firestoreAssignStore(db: Firestore): AssignStore {
         ]),
       );
     },
+    async openToTeams(courseId, teamIds) {
+      await db
+        .doc(`courses/${courseId}`)
+        .update({ visibleTeamIds: FieldValue.arrayUnion(...teamIds) });
+    },
     async teams(ids) {
       return readTeams(db, ids);
     },

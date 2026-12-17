@@ -245,6 +245,7 @@ describe('console callables', () => {
       audit: vi.fn().mockResolvedValue(undefined),
       addTeamMembers: vi.fn().mockResolvedValue(undefined),
       teams: vi.fn().mockResolvedValue(new Map()),
+      openToTeams: vi.fn().mockResolvedValue(undefined),
     };
     const deps = { store: assignStore, mailer };
     const ok = await handleAssignCourses(

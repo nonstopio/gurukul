@@ -29,9 +29,9 @@ request whose body says `Tracker: ABC-NN` is the claim on an item; there is no "
 | Redesign | 17 | 0 | 0 | 0 |
 | Course media uploads | 12 | 0 | 0 | 1 |
 | Plan upkeep | 2 | 0 | 0 | 0 |
-| Managers | 6 | 0 | 0 | 0 |
+| Managers | 7 | 0 | 0 | 0 |
 | Desktop Studio | 25 | 2 | 1 | 5 |
-| **Total** | 216 | 3 | 1 | 19 |
+| **Total** | 217 | 3 | 1 | 19 |
 
 ## Pick order
 
@@ -350,6 +350,7 @@ Plan: `21-managers.md`, decided with the maintainer on 2026-11-05.
 | `MGR-04` | Due-soon (5 days) and overdue notices with the team's managers in CC                  | done   | `MGR-02` | `firebase/functions/src/remind.ts` (`noticeFor`, `ccFor`), `mail.ts` (`buildDeadlineEmail`), `gmail.ts` (`Cc:`), `email-templates.ts` |
 | `MGR-05` | Team area: My teams, Team report, Assign for Managers                                 | done   | `MGR-03` | `apps/web/src/team/` (`TeamHomePage`, `TeamReportPage`, `useMyTeams`, `model.ts`), `console/AssignPage.tsx` (`TeamAssignPage`, `scope="team"`), `AudienceStep.tsx` (`teamsOnly`), `console/firebase.ts` (`managedTeams`), `navigation/areas/team.ts`, `Shell.tsx` (Team area), `tips/registry.ts`, `e2e/tests/manager.spec.ts` |
 | `MGR-06` | Admin: Managers on the Teams page, "No manager" marker, Manager in Roles & access      | done   | `MGR-01` | `apps/web/src/console/TeamsPage.tsx` (Educators read-only), `TeamDialog.tsx` (Managers field), `RolesPage.tsx` (Manager switch, card, matrix column, Managers list), `LearnersPage.tsx` (role column, filter, bulk dialog), `model.ts` (audit words) |
+| `MGR-07` | Assign courses limited to other teams: assigning through a team opens the course to it  | done   | `MGR-05` | nonstopio/gurukul#202. `firebase/functions/src/assign.ts` (`openings`, `openToTeams`, `course.access` audit), `stores.ts`; `firebase/firestore.rules` (Managers list published `teams` summaries), `firebase/rules/test/course-summaries.test.ts`; `apps/web/src/console/firebase.ts` (`teamLimitedCourses`), `AssignPage.tsx`. `21-managers.md` (Assigning opens the course) |
 
 ## Desktop Studio
 

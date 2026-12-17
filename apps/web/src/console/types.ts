@@ -1,6 +1,7 @@
 import type {
   AssignSummary,
   Course,
+  CourseListing,
   CourseStats,
   OrgConfig,
   Team,
@@ -161,6 +162,12 @@ export interface ConsoleData {
    * read. The rules accept only this query from a Manager, never a read of every team.
    */
   managedTeams(email: string): Promise<Team[]>;
+  /**
+   * Every published course limited to teams, whichever teams it names: what a Manager may assign
+   * besides the courses they can open, since assigning one to a team opens it to that team. The
+   * rules answer only this listing of summaries, never the courses themselves.
+   */
+  teamLimitedCourses(): Promise<CourseListing[]>;
   /** Deletes the team and its name from `config/org.teams`; profiles that picked it keep it. */
   deleteTeam(team: Team): Promise<void>;
   /** One page of audit entries, newest first, with people resolved to names. */

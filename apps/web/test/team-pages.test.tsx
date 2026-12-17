@@ -6,7 +6,7 @@ import { dueDay } from '../src/console/model';
 import { dayInput, endOfDay } from '../src/team/model';
 import { axeViolations } from './axe';
 import { fakeConsole } from './fake-console';
-import { fakeData, makeCourse } from './fake-data';
+import { fakeData, listing, makeCourse } from './fake-data';
 import { openApp } from './harness';
 import { choose } from './select';
 import { apiFailure } from './studio-fixtures';
@@ -572,6 +572,54 @@ describe('Assign to my teams', () => {
       courseIds: ['git'],
       teamIds: ['web'],
     });
+  });
+
+  it('also offers courses limited to teams I am not on, newest first, each once', async () => {
+    const at = (ms: number) => ({ toMillis: () => ms }) as never;
+    const forOthers = (id: string, title: string, publishedAt?: number) => ({
+      ...listing(makeCourse({ id, title })),
+      visibility: 'teams' as const,
+      visibleTeamIds: ['sales'],
+      publishedAt: publishedAt === undefined ? null : at(publishedAt),
+    });
+    const c = fakeConsole({
+      managed: [web],
+      teamLimited: [
+        forOthers('older', 'Sales onboarding', 1),
+        forOthers('newer', 'Sales pitch', 2),
+        forOthers('undated', 'Sales glossary'),
+        // Already in my own listing: shown once.
+        forOthers('git', 'Git, the NonStop Way', 3),
+      ],
+    });
+    await open(c);
+    await screen.findByLabelText(/Sales pitch/);
+    const [pitch, onboarding, glossary] = [/Sales pitch/, /Sales onboarding/, /Sales glossary/].map(
+      (re) => screen.getByLabelText(re),
+    );
+    const before = (a?: Element, b?: Element) =>
+      Boolean(a && b && a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(pitch, onboarding)).toBe(true);
+    expect(before(onboarding, glossary)).toBe(true);
+    expect(screen.getAllByLabelText(/Git, the NonStop Way/)).toHaveLength(1);
+    fireEvent.click(screen.getByLabelText(/Sales pitch/));
+    next();
+    fireEvent.click(await screen.findByLabelText('Web'));
+    await screen.findByText(/2 people will be assigned/);
+    next();
+    next();
+    fireEvent.click(await screen.findByRole('button', { name: 'Assign to 2 people' }));
+    await waitFor(() =>
+      expect(c.service.assignCourses).toHaveBeenCalledWith(
+        expect.objectContaining({ courseIds: ['newer'], teamIds: ['web'] }),
+      ),
+    );
+  });
+
+  it('does not ask for team-limited courses for an Admin, who lists every course already', async () => {
+    const { c } = await open(fakeConsole({ teamList: [web] }), admin);
+    await screen.findByLabelText(/Git, the NonStop Way/);
+    expect(c.data.teamLimitedCourses).not.toHaveBeenCalled();
   });
 
   it('says there are no teams to pick, and no courses to assign', async () => {

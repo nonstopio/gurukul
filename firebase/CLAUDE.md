@@ -69,7 +69,10 @@ Read `.claude/rules/firestore-rules.md` and `.claude/rules/firebase-cost.md`; fo
 - Admin console callables (Admin-only unless noted, each writes an `audit` entry): `assignCourses`
   (1-20 published courses x 1-1000 emails, or 1-20 `teamIds` whose `memberEmails` are assigned and each new
   assignment records `teamId`, the first requested team listing the email; a Manager may send only `teamIds` of
-  teams they manage, and only published, non-`staff` courses other than the Educator course, else `AUTH_2001`; ids `{courseId}__{hmac-sha256(email)}`, created never overwritten, bumps
+  teams they manage, and only published, non-`staff` courses other than the Educator course, else `AUTH_2001`; a `teams` course
+  that does not list a requested team gets the team added to `visibleTeamIds` first (`openings`, `openToTeams`:
+  `arrayUnion`, a `course.access` audit entry with `added` and `source: 'assign'`; never the Educator course; over 30 teams
+  is `VAL_1004` before any write); ids `{courseId}__{hmac-sha256(email)}`, created never overwritten, bumps
   `stats/*.assigned` and `stats/org.assignmentsTotal`; a failed batch does not abort the call: `AssignResult.failed`
   lists the course/email pairs that were not written, and only written pairs are counted, audited and emailed;
   each assignment stores `assignedByName`), `resetCooldown` (sets `lastAttemptAt` to epoch 0),

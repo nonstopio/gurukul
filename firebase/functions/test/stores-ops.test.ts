@@ -18,7 +18,7 @@ vi.mock('firebase-admin/firestore', () => ({
   FieldValue: {
     serverTimestamp: () => 'NOW',
     increment: (n: number) => `+${n}`,
-    arrayUnion: (v: string) => `union:${v}`,
+    arrayUnion: (...v: string[]) => `union:${v.join(',')}`,
     arrayRemove: (v: string) => `remove:${v}`,
     delete: () => 'DELETE',
   },
@@ -204,6 +204,14 @@ describe('firestoreAssignStore', () => {
       },
       gone: undefined,
     });
+  });
+
+  it('adds teams to a course without replacing the ones it has', async () => {
+    const update = vi.fn().mockResolvedValue(undefined);
+    const db = { doc: vi.fn(() => ({ update })) } as never;
+    await firestoreAssignStore(db).openToTeams('git', ['sales', 'ops']);
+    expect((db as { doc: Mock }).doc).toHaveBeenCalledWith('courses/git');
+    expect(update).toHaveBeenCalledWith({ visibleTeamIds: 'union:sales,ops' });
   });
 
   it('finds signed-in users by email in chunks of 30', async () => {

@@ -143,6 +143,35 @@ describe.each(BOTH)('%s: a listing', (name) => {
   });
 });
 
+describe('a Manager choosing courses to assign', () => {
+  const teamCourses = [where('status', '==', 'published'), where('visibility', '==', 'teams')];
+
+  it('lists every published team-limited summary, whichever teams it names', async () => {
+    const mona = as('mona', { manager: true });
+    expect(await ids(query(collection(mona, 'courseSummaries'), ...teamCourses))).toEqual(['plat']);
+  });
+
+  it('is refused to anyone else, and never opens the courses themselves', async () => {
+    await assertFails(getDocs(query(collection(as('nina'), 'courseSummaries'), ...teamCourses)));
+    const mona = as('mona', { manager: true });
+    await assertFails(getDocs(query(collection(mona, 'courses'), ...teamCourses)));
+    await assertFails(getDoc(doc(mona, 'courses', 'plat')));
+    await assertFails(getDoc(doc(mona, 'courseSummaries', 'plat')));
+  });
+
+  it('does not reach staff-only, archived or never-published summaries', async () => {
+    const mona = as('mona', { manager: true });
+    for (const shape of [
+      [where('status', '==', 'published'), where('visibility', '==', 'staff')],
+      [where('status', '==', 'archived'), where('visibility', '==', 'teams')],
+      [where('status', '==', 'draft'), where('visibility', '==', 'public')],
+      [where('visibility', '==', 'teams')],
+    ]) {
+      await assertFails(getDocs(query(collection(mona, 'courseSummaries'), ...shape)));
+    }
+  });
+});
+
 describe('courseSummaries: writes', () => {
   it('are refused to everyone: only the function writes a summary', async () => {
     for (const claims of [{}, { educator: true }, { admin: true }]) {
