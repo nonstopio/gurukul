@@ -30,12 +30,12 @@
   },
   "devDependencies": {
     "@types/cross-spawn": "6.0.6",
-    "electron": "45.2.3",
+    "electron": "45.8.2",
     "electron-builder": "26.18.1",
     "electron-updater": "6.8.12",
     "esbuild": "^0.28.2",
     "jszip": "3.10.2",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   },
   "author": "NonStop io",
   "homepage": "https://github.com/nonstopio/gurukul"
